@@ -1,0 +1,9 @@
+{
+  "last_algorithm": "FCFS",
+  "quantum": 2,
+  "lower_is_higher": true,
+  "tick_length_ms": 100,
+  "theme": "light",
+  "window_width": 900,
+  "window_height": 600
+}

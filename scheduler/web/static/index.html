@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CPU Scheduling Simulator — OS Lab</title>
+  <link rel="stylesheet" href="style.css?v=1.1">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Bar -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="app-logo">OS</div>
+        <div>
+          <h1 class="app-title">CPU Scheduling Simulator</h1>
+          <p class="app-subtitle">Operating Systems Lab • Process Scheduling & Analysis</p>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <div class="mode-toggle">
+          <button id="modeSimulateBtn" class="mode-btn active" data-mode="simulate">Simulate</button>
+          <button id="modeLiveBtn" class="mode-btn" data-mode="live">Live Mode</button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button id="btnTryExample" class="btn btn-outline">Example Data</button>
+        <label for="csvFileInput" class="btn btn-outline file-label">
+          Load CSV
+          <input type="file" id="csvFileInput" accept=".csv" style="display:none;">
+        </label>
+        <button id="btnExportCSV" class="btn btn-outline">Export CSV</button>
+        <button id="btnHelp" class="btn btn-outline" title="Reference & Shortcuts">Help</button>
+      </div>
+    </header>
+
+    <!-- Error/Alert Banner -->
+    <div id="alertBanner" class="alert-banner hidden">
+      <span id="alertMessage"></span>
+      <button id="btnCloseAlert" class="btn-close" aria-label="Close alert">&times;</button>
+    </div>
+
+    <!-- ======================================================================
+         SIMULATE MODE VIEW (Default)
+         ====================================================================== -->
+    <main id="simulateGrid" class="main-grid">
+      <!-- 1. PROCESSES -->
+      <section class="card panel-processes">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="section-number">1</span>
+            <h2>Processes</h2>
+          </div>
+          <div class="panel-actions">
+            <select id="sampleSelect" class="form-select select-sm" aria-label="Load Sample CSV">
+              <option value="" disabled selected>Sample Sets ▾</option>
+              <option value="basic.csv">Basic (P1, P2, P3)</option>
+              <option value="idle_gap.csv">Idle Gap Scenario</option>
+              <option value="ties.csv">Tie-Breaking Scenario</option>
+            </select>
+            <button id="btnAddRow" class="btn btn-primary btn-sm">+ Add Row</button>
+            <button id="btnClearRows" class="btn btn-ghost btn-sm" title="Clear all rows">Clear</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table id="processTable" class="proc-table">
+            <thead>
+              <tr>
+                <th style="width: 26%;">PID</th>
+                <th style="width: 24%;">Arrival</th>
+                <th style="width: 24%;">Burst</th>
+                <th style="width: 20%;">Priority</th>
+                <th style="width: 6%;"></th>
+              </tr>
+            </thead>
+            <tbody id="processTableBody">
+              <!-- Dynamically populated rows -->
+            </tbody>
+          </table>
+        </div>
+        <div class="table-hint">
+          Press <kbd>Tab</kbd> to move across cells. Enter on last row adds a new process.
+        </div>
+      </section>
+
+      <!-- 2. ALGORITHM & CONFIGURATION -->
+      <section class="card panel-algorithm">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="section-number">2</span>
+            <h2>Algorithm</h2>
+          </div>
+        </div>
+
+        <div class="algo-list">
+          <label class="algo-option" data-algo="FCFS">
+            <input type="radio" name="algoRadio" value="FCFS" checked>
+            <div class="algo-info">
+              <span class="algo-title">FCFS</span>
+              <span class="algo-desc">First-Come, First-Served (Non-preemptive)</span>
+            </div>
+          </label>
+
+          <label class="algo-option" data-algo="SJF">
+            <input type="radio" name="algoRadio" value="SJF">
+            <div class="algo-info">
+              <span class="algo-title">SJF</span>
+              <span class="algo-desc">Shortest Job First (Non-preemptive)</span>
+            </div>
+          </label>
+
+          <label class="algo-option" data-algo="SRTF">
+            <input type="radio" name="algoRadio" value="SRTF">
+            <div class="algo-info">
+              <span class="algo-title">SRTF</span>
+              <span class="algo-desc">Shortest Remaining Time First (Preemptive)</span>
+            </div>
+          </label>
+
+          <label class="algo-option" data-algo="Priority (NP)">
+            <input type="radio" name="algoRadio" value="Priority (NP)">
+            <div class="algo-info">
+              <span class="algo-title">Priority (NP)</span>
+              <span class="algo-desc">Priority-based (Non-preemptive)</span>
+            </div>
+          </label>
+
+          <label class="algo-option" data-algo="Priority (P)">
+            <input type="radio" name="algoRadio" value="Priority (P)">
+            <div class="algo-info">
+              <span class="algo-title">Priority (P)</span>
+              <span class="algo-desc">Priority-based (Preemptive)</span>
+            </div>
+          </label>
+
+          <label class="algo-option" data-algo="Round Robin">
+            <input type="radio" name="algoRadio" value="Round Robin">
+            <div class="algo-info">
+              <span class="algo-title">Round Robin</span>
+              <span class="algo-desc">Time-sliced cyclic execution</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- Quantum field (visible only for Round Robin) -->
+        <div id="quantumContainer" class="config-item hidden">
+          <label for="quantumInput" class="config-label">Time Quantum (q):</label>
+          <div class="quantum-control">
+            <button id="btnDecQuantum" class="btn btn-sm btn-outline" type="button">−</button>
+            <input type="number" id="quantumInput" value="2" min="1" max="100" class="form-input quantum-input">
+            <button id="btnIncQuantum" class="btn btn-sm btn-outline" type="button">+</button>
+          </div>
+        </div>
+
+        <!-- Priority Convention -->
+        <div class="config-item">
+          <label for="priorityConvention" class="config-label">Priority Convention:</label>
+          <select id="priorityConvention" class="form-select select-full">
+            <option value="lower_is_higher" selected>Lower value = Higher Priority (0, 1, 2...)</option>
+            <option value="higher_is_higher">Higher value = Higher Priority (10, 9, 8...)</option>
+          </select>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="algo-actions">
+          <button id="btnRun" class="btn btn-run" type="button">
+            Run Simulation <span class="key-tag">Ctrl+R</span>
+          </button>
+          <button id="btnCompareAll" class="btn btn-compare" type="button">
+            Compare All Algorithms
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. RESULTS & METRICS -->
+      <section class="card panel-results">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="section-number">3</span>
+            <h2>Results & Analysis</h2>
+          </div>
+          <span id="resultsAlgoTag" class="status-badge">FCFS</span>
+        </div>
+
+        <!-- Gantt View -->
+        <div class="gantt-section">
+          <div class="gantt-toolbar">
+            <span class="gantt-heading">Timeline (Gantt Chart)</span>
+            <div class="gantt-tools">
+              <div class="stepper-box">
+                <button id="btnStepPrev" class="stepper-btn" title="Previous tick">◀</button>
+                <span id="stepTickLabel" class="stepper-label">Tick: 0 / 0</span>
+                <button id="btnStepNext" class="stepper-btn" title="Next tick">▶</button>
+                <button id="btnStepPlay" class="stepper-btn play-btn" title="Auto-play schedule">Play</button>
+              </div>
+              <button id="btnExportGantt" class="btn btn-sm btn-outline" title="Export as SVG image">Export SVG</button>
+            </div>
+          </div>
+
+          <div id="ganttContainer" class="gantt-scroll-area">
+            <div class="placeholder-text">Run simulation to display Gantt chart</div>
+          </div>
+        </div>
+
+        <!-- Summary Metrics -->
+        <div class="metrics-summary-grid">
+          <div class="metric-cell">
+            <div class="metric-number" id="metricAvgWT">--</div>
+            <div class="metric-name">Avg Waiting Time</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-number" id="metricAvgTAT">--</div>
+            <div class="metric-name">Avg Turnaround</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-number" id="metricAvgRT">--</div>
+            <div class="metric-name">Avg Response Time</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-number" id="metricCPUUtil">--%</div>
+            <div class="metric-name">CPU Utilization</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-number" id="metricCtxSwitches">--</div>
+            <div class="metric-name">Context Switches</div>
+          </div>
+        </div>
+
+        <!-- Technical Schedule Summary Banner -->
+        <div id="insightBanner" class="summary-status-bar hidden">
+          <span class="status-indicator"></span>
+          <span id="insightText"></span>
+        </div>
+
+        <!-- Per Process Table -->
+        <div class="proc-metrics-section">
+          <h3 class="section-subtitle">Per-Process Performance Metrics</h3>
+          <div class="table-container metrics-table-wrap">
+            <table class="metrics-table">
+              <thead>
+                <tr>
+                  <th>PID</th>
+                  <th>Arrival</th>
+                  <th>Burst</th>
+                  <th>Priority</th>
+                  <th>Completion (CT)</th>
+                  <th>Turnaround (TAT)</th>
+                  <th>Waiting (WT)</th>
+                  <th>Response (RT)</th>
+                </tr>
+              </thead>
+              <tbody id="metricsTableBody">
+                <tr><td colspan="8" class="empty-cell">No simulation data available</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================================================================
+         LIVE SCHEDULING MODE VIEW (Real-Clock & Activity Watcher)
+         ====================================================================== -->
+    <main id="liveGrid" class="live-grid hidden">
+      <!-- Live Control Bar -->
+      <section class="live-status-bar card">
+        <div class="live-status-group">
+          <span class="live-indicator-dot" id="liveDot"></span>
+          <span class="live-status-text" id="liveStatusText">STOPPED</span>
+          <span class="live-clock" id="liveClockDisplay">Clock: 00:00.0s</span>
+        </div>
+
+        <div class="live-algo-select-group">
+          <label for="liveAlgoSelect">Algorithm:</label>
+          <select id="liveAlgoSelect" class="form-select select-sm">
+            <option value="FCFS" selected>FCFS</option>
+            <option value="SJF">SJF (Shortest Job First)</option>
+            <option value="SRTF">SRTF (Shortest Remaining Time)</option>
+            <option value="Priority (NP)">Priority (NP)</option>
+            <option value="Priority (P)">Priority (P)</option>
+            <option value="Round Robin">Round Robin (q=2)</option>
+          </select>
+        </div>
+
+        <div class="live-action-buttons">
+          <button id="btnStartLive" class="btn btn-sm btn-primary">Start Live Scheduler</button>
+          <button id="btnPauseLive" class="btn btn-sm btn-outline" disabled>Pause</button>
+          <button id="btnStopLive" class="btn btn-sm btn-outline" disabled>Stop</button>
+          <button id="btnExportToSim" class="btn btn-sm btn-outline" title="Import live workload into Simulate Mode">Load into Simulate Mode</button>
+        </div>
+      </section>
+
+      <!-- 3 Live Columns -->
+      <div class="live-three-cols">
+        <!-- Col 1: Activity & File Watcher -->
+        <section class="card live-col-panel">
+          <div class="panel-header">
+            <h2>Live Activity & File Watcher</h2>
+          </div>
+
+          <div class="watch-info-box">
+            <div class="watch-folder-label">Monitoring Directory:</div>
+            <code id="watchDirDisplay" class="watch-folder-path">live_watch_folder/</code>
+            <p class="watch-subtext">Opening, moving, creating, or editing any file in this folder automatically spawns a scheduled process on the CPU.</p>
+          </div>
+
+          <!-- Quick Interactive File Trigger Buttons -->
+          <div class="trigger-buttons-box">
+            <span class="trigger-title">Simulate System Activity:</span>
+            <div class="trigger-btn-grid">
+              <button id="btnTrigOpen" class="btn btn-sm btn-outline trigger-btn">Open File (OP_doc)</button>
+              <button id="btnTrigMove" class="btn btn-sm btn-outline trigger-btn">Move File (MV_data)</button>
+              <button id="btnTrigCreate" class="btn btn-sm btn-outline trigger-btn">Create File (CR_log)</button>
+              <button id="btnTrigOS" class="btn btn-sm btn-outline trigger-btn">Spawn OS App (OS_app)</button>
+            </div>
+          </div>
+
+          <!-- Custom Job Dispatch -->
+          <div class="custom-job-box">
+            <span class="trigger-title">Dispatch Custom Task:</span>
+            <div class="custom-job-row">
+              <input type="text" id="liveJobName" placeholder="Task Name" value="Task_A" class="form-input custom-input" style="width: 100px;">
+              <input type="number" id="liveJobBurst" placeholder="Burst (s)" value="3.0" min="0.5" step="0.5" class="form-input custom-input" style="width: 70px;">
+              <input type="number" id="liveJobPrio" placeholder="Prio" value="1" class="form-input custom-input" style="width: 50px;">
+              <button id="btnAddLiveJob" class="btn btn-sm btn-primary">+ Dispatch</button>
+            </div>
+          </div>
+
+          <!-- Live Event Feed -->
+          <div class="event-feed-box">
+            <span class="trigger-title">Real-Time Activity Feed:</span>
+            <div id="liveEventFeed" class="event-feed-list">
+              <div class="feed-empty">Waiting for file activity or OS processes...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Col 2: CPU Dispatcher & Ready Queue -->
+        <section class="card live-col-panel">
+          <div class="panel-header">
+            <h2>CPU Dispatcher State</h2>
+          </div>
+
+          <!-- Current Running Process -->
+          <div class="current-cpu-box">
+            <div class="cpu-box-header">
+              <span class="cpu-label">CPU ALLOCATION</span>
+              <span id="liveRunningBadge" class="cpu-running-badge idle">CPU IDLE</span>
+            </div>
+            <div id="liveRunningName" class="cpu-running-name">None (Idle Gap)</div>
+            <div class="cpu-progress-wrap">
+              <div id="liveCpuProgressBar" class="cpu-progress-fill" style="width: 0%;"></div>
+            </div>
+            <div id="liveCpuBurstText" class="cpu-time-detail">No active process executing</div>
+          </div>
+
+          <!-- Ready Queue -->
+          <div class="queue-section">
+            <div class="queue-header">
+              <span class="trigger-title">Ready Queue (Pending Execution):</span>
+              <span id="liveQueueCount" class="queue-count-badge">0</span>
+            </div>
+            <div id="liveReadyQueueList" class="ready-queue-box">
+              <div class="queue-empty">Ready queue is empty</div>
+            </div>
+          </div>
+
+          <!-- Completed Tasks -->
+          <div class="completed-section">
+            <span class="trigger-title">Completed Tasks (Measured Times):</span>
+            <div id="liveCompletedList" class="completed-list-box">
+              <div class="completed-empty">No tasks finished yet</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Col 3: Real-Time Live Gantt Chart -->
+        <section class="card live-col-panel">
+          <div class="panel-header">
+            <h2>Real-Time Live Gantt Chart</h2>
+            <span class="status-badge">Live Timeline</span>
+          </div>
+
+          <div class="live-gantt-wrapper">
+            <div id="liveGanttContainer" class="live-gantt-scroll">
+              <div class="placeholder-text">Start Live Scheduler to begin real-time timeline recording</div>
+            </div>
+          </div>
+
+          <!-- Live Metrics Overview -->
+          <div class="live-metrics-box">
+            <div class="metric-cell">
+              <div class="metric-number" id="liveMetricActiveCount">0</div>
+              <div class="metric-name">Active Tasks</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-number" id="liveMetricCompletedCount">0</div>
+              <div class="metric-name">Completed</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-number" id="liveMetricSwitches">0</div>
+              <div class="metric-name">Switches</div>
+            </div>
+          </div>
+
+          <div class="live-footer-note">
+            The dispatcher preempts and resumes OS worker processes in real time based on your selected scheduling algorithm.
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Compare All Dialog Modal -->
+  <div id="compareModal" class="modal-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
+    <div class="modal-overlay"></div>
+    <div class="modal-window">
+      <div class="modal-top">
+        <h2 id="compareTitle" class="modal-heading">Algorithm Comparison Summary</h2>
+        <button id="btnCloseModal" class="modal-close-btn" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <div class="modal-content-body">
+        <p class="modal-subtext">Comprehensive side-by-side evaluation across all 6 scheduling algorithms under current process parameters.</p>
+
+        <!-- Summary Comparison Table -->
+        <div class="table-container">
+          <table class="comparison-grid-table">
+            <thead>
+              <tr>
+                <th>Algorithm</th>
+                <th>Avg WT</th>
+                <th>Avg TAT</th>
+                <th>Avg RT</th>
+                <th>CPU Util (%)</th>
+                <th>Context Switches</th>
+                <th>Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="compareTableBody">
+              <!-- Inserted via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Comparative Chart -->
+        <div class="chart-panel">
+          <h3 class="chart-title">Average Waiting Time Comparison (Lower is better)</h3>
+          <div id="barChartContainer" class="chart-bars"></div>
+        </div>
+
+        <div id="compareInsight" class="compare-verdict-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help & Shortcuts Modal -->
+  <div id="helpModal" class="modal-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-overlay"></div>
+    <div class="modal-window modal-sm">
+      <div class="modal-top">
+        <h2 id="helpTitle" class="modal-heading">Simulator Reference & Shortcuts</h2>
+        <button id="btnCloseHelpModal" class="modal-close-btn" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-content-body">
+        <h3 class="help-section-title">Live Mode Operation</h3>
+        <p class="help-text">Live Mode runs real-time process scheduling against the wall clock. Opening, creating, editing, or moving any file in the <code>live_watch_folder/</code> creates process events that arrive and get scheduled dynamically.</p>
+
+        <h3 class="help-section-title">Keyboard Shortcuts</h3>
+        <ul class="help-data-list">
+          <li><kbd>Ctrl</kbd> + <kbd>R</kbd> or <kbd>Ctrl</kbd> + <kbd>Enter</kbd> : Run simulation</li>
+          <li><kbd>Tab</kbd> : Navigate through process cells</li>
+          <li><kbd>Enter</kbd> : (on last cell) Automatically append a new process row</li>
+        </ul>
+
+        <h3 class="help-section-title">Standard Metric Formulas</h3>
+        <ul class="help-data-list">
+          <li><strong>Turnaround Time (TAT)</strong> = Completion Time (CT) − Arrival Time</li>
+          <li><strong>Waiting Time (WT)</strong> = Turnaround Time − Burst Time</li>
+          <li><strong>Response Time (RT)</strong> = First CPU Allocation Time − Arrival Time</li>
+          <li><strong>CPU Utilization</strong> = (CPU Busy Time ÷ Total Elapsed Time) × 100%</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Hover Tooltip -->
+  <div id="floatingTooltip" class="hover-tooltip hidden"></div>
+
+  <script src="app.js?v=1.5"></script>
+</body>
+</html>
